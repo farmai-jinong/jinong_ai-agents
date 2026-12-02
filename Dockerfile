@@ -9,6 +9,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# 보안: 베이스 스냅샷 이후의 Debian 보안 업데이트 반영 (trivy HIGH, 2026-12-02 libzstd1)
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 # deps first for layer caching (ffmpeg 불필요 — 게이트웨이가 오디오를 정규화한다)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
