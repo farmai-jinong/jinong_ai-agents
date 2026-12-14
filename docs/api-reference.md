@@ -341,7 +341,7 @@ terminal 시 (형식은 통화 콜백과 동일한 전송 규칙):
 ## 타이밍·재시도
 
 - STT 는 게이트웨이 동기 호출(≈10s/오디오-분). 클라이언트 타임아웃 900s, 동시 2. `429` → `Retry-After`, `5xx/timeout` → 지수 백오프(15·2ⁿ ≤ 300s), `413/415/4xx` → 즉시 실패. `STT_MAX_ATTEMPTS`(4) 후 FAILED. 일부 실패 시 나머지로 생성 + `generation.warnings`.
-- 종료 후 `END_STT_DEADLINE_SEC`(1h) 넘도록 STT 미종료 → 해당 오디오 `STT_TIMEOUT` 처리 후 부분 생성.
+- 종료(재전사 요청이 있으면 그 시각) 후 `END_STT_DEADLINE_SEC`(1h) 넘도록 STT 미종료 → 해당 오디오 `STT_TIMEOUT` 처리 후 부분 생성.
 - 생성 실패는 60s 후 1회 재시도(`GEN_MAX_ATTEMPTS`) 후 `FAILED/GENERATION_FAILED`.
 
 ## cURL

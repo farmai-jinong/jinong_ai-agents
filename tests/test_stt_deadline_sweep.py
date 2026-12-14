@@ -96,3 +96,33 @@ async def test_sweep_falls_back_to_call_row_when_event_missing(client, app):
         await s.commit()
 
     assert await sweep(rt) == ["sw4"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["requeue", "regenerate"])
+async def test_retry_gets_a_fresh_deadline(client, app, how):
+    """종료 1시간이 지난 통화를 다시 전사시키면 그 시각부터 새로 잰다(바로 FAILED 로 확정하지 않는다)."""
+    rt = app.state.rt
+    cid = f"sw5-{how}"
+    await _start(client, cid, utcnow().isoformat())
+    past = utcnow() - timedelta(seconds=rt.settings.end_stt_deadline_sec + 60)
+    async with rt.db.session() as s:
+        await s.execute(update(JobEvent).where(JobEvent.call_id == cid).values(ts=past))
+        await s.execute(update(CallAudio).where(CallAudio.call_id == cid).values(created_at=past))
+        await s.commit()
+    assert await sweep(rt) == [cid]
+    async with rt.db.session() as s:                               # 실패로 끝난 생성까지 마친 상태
+        await s.execute(update(Call).where(Call.call_id == cid).values(gen_state="IDLE", status="FAILED"))
+        await s.commit()
+
+    if how == "requeue":
+        r = await client.post(f"/v1/calls/{cid}/audio", json={"bucket": BUCKET, "key": "raw/sample1.wav", "seq": 1})
+    else:
+        r = await client.post(f"/v1/calls/{cid}/regenerate", json={"retranscribe": True})
+    assert r.status_code == 202, r.text
+    assert await sweep(rt) == []
+    async with rt.db.session() as s:
+        assert (await repo.list_audio(s, cid))[0].status == "PENDING"
+        await s.execute(update(JobEvent).where(JobEvent.call_id == cid).values(ts=past))   # 재시도도 1시간을 넘기면
+        await s.commit()
+    assert await sweep(rt) == [cid]

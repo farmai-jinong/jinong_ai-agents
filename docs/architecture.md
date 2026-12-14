@@ -59,7 +59,7 @@ kafka-gateway ──POST /v1/calls ──▶ ⑧ agent ──GET s3://bucket/key
   재-POST 에서 `crop` 은 불변(`CROP_MISMATCH`). 생성 세마포어를 call 생성과 **공유**하며
   call 클레임이 우선(`runner.py`: `daily_room = gen_room - len(call_ids)` — call 생성이 포화면 daily 는 대기).
   실패 시 60s 백오프 재큐(`generation_run` 은 성공 실행에만 증가 — 실패 시 롤백), `GEN_MAX_ATTEMPTS` 소진 → `FAILED/GENERATION_FAILED`.
-- 복구(`recovery.recover`): 기동 시 TRANSCRIBING→PENDING, RUNNING→QUEUED(call·daily 각각 — `daily_reset`), ENDED 통화 재평가. 스윕(`recovery.sweep`): 종료 후 1h 미종료 오디오 → FAILED/STT_TIMEOUT.
+- 복구(`recovery.recover`): 기동 시 TRANSCRIBING→PENDING, RUNNING→QUEUED(call·daily 각각 — `daily_reset`), ENDED 통화 재평가. 스윕(`recovery.sweep`): 종료(재전사 요청이 있으면 그 시각) 후 1h 미종료 오디오 → FAILED/STT_TIMEOUT.
 
 ## 저장소
 
