@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     # --- STT (⑥ 게이트웨이) --------------------------------------------------
     stt_base_url: str = "https://jinong-stt.jinongservice.co.kr"
     stt_api_key: str = ""
-    stt_timeout: float = 900.0         # 게이트웨이 upstream_timeout(1200) 보다 아래
+    stt_timeout: float = 1800.0        # 게이트웨이 upstream_timeout·nginx(1800)와 같게 — 900 은 긴 통화를 먼저 끊었다(2026-12-04)
     stt_connect_timeout: float = 10.0
     stt_max_concurrency: int = 2       # capacity.md: 단일 GPU 실질 ~2
     stt_max_attempts: int = 4

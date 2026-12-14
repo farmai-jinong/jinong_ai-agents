@@ -273,16 +273,23 @@ async def sweep_stt_deadline(s: AsyncSession, deadline_sec: int) -> list[str]:
     정상 진행 중인데도 즉시 STT_TIMEOUT 이 나기 때문이다(2026-08-27 실측: 게이트웨이가 33초 뒤
     200 으로 성공했는데 25초 시점에 스윕이 통화를 FAILED 로 확정).
     종료 뒤에 도착한 녹음이 도착하자마자 스윕당하지 않도록 **오디오 행 생성 시각과 나중 것**부터 잰다.
+    다시 시킨 전사(`audio_requeued`·`regenerate`)도 그 시각부터 새로 잰다 — 안 그러면 종료 1시간이 지난 통화는
+    재시도하자마자 FAILED 로 확정되고 실패 콜백이 나간다(2026-12-04 de636d72).
     """
     cutoff = utcnow() - timedelta(seconds=deadline_sec)
     ended_ts = (select(func.max(JobEvent.ts))
                 .where(JobEvent.call_id == Call.call_id, JobEvent.event == "call_ended")
                 .correlate(Call).scalar_subquery())
-    q = (select(CallAudio.id, CallAudio.call_id, CallAudio.created_at, ended_ts, Call.created_at)
+    retried_ts = (select(func.max(JobEvent.ts))
+                  .where(JobEvent.call_id == CallAudio.call_id,
+                         or_(and_(JobEvent.event == "audio_requeued", JobEvent.audio_id == CallAudio.id),
+                             JobEvent.event == "regenerate"))
+                  .correlate(CallAudio).scalar_subquery())
+    q = (select(CallAudio.id, CallAudio.call_id, CallAudio.created_at, ended_ts, Call.created_at, retried_ts)
          .join(Call, Call.call_id == CallAudio.call_id)
          .where(Call.state == "ENDED", CallAudio.status.in_(ACTIVE_AUDIO)))
     rows = [r for r in (await s.execute(q)).all()
-            if max(_utc(r[3]) or _utc(r[4]), _utc(r[2])) <= cutoff]
+            if max(t for t in (_utc(r[3]) or _utc(r[4]), _utc(r[2]), _utc(r[5])) if t) <= cutoff]
     ids = [r[0] for r in rows]
     if ids:
         await s.execute(update(CallAudio).where(CallAudio.id.in_(ids))

@@ -517,7 +517,7 @@ terminal 사유 (`status` + `error.code`):
 
 - 일부 오디오만 STT에 실패하면(≥1건 성공) 성공분만으로 생성하고 `generation.warnings`에 남깁니다.
   이때 개별 오디오의 `last_error`에 `STT_TIMEOUT` 등이 기록될 수 있습니다.
-- `/end` 후 1시간이 지나도 안 끝난 STT는 해당 오디오만 `FAILED(STT_TIMEOUT)` 처리하고 부분 생성합니다.
+- `/end`(다시 전사시켰으면 그 시각) 후 1시간이 지나도 안 끝난 STT는 해당 오디오만 `FAILED(STT_TIMEOUT)` 처리하고 부분 생성합니다.
 - 저희 서버가 재시작되어도 진행 중이던 작업은 자동 복구됩니다 — 백엔드 측 조치 불필요.
 
 **날짜별 일지(`/v1/daily-diaries`)의 라이프사이클**은 통화와 같은 어휘를 씁니다. `state`는 없고
@@ -747,7 +747,7 @@ agents/voicecall/daily/{diary_id}/artifacts/result.json     (report 없음)
 | 요청 본문 | ≤ 4MB (JSON 이벤트만) |
 | 오디오 파일 | ≤ 200MB |
 | STT 소요 | 약 10초/오디오-1분, 오디오당 최대 4회 재시도 |
-| STT 데드라인 | `/end` 후 1시간 — 초과분은 `STT_TIMEOUT` 처리 후 부분 생성 |
+| STT 데드라인 | `/end` 후 1시간(재전사는 요청 시각부터 다시 1시간) — 초과분은 `STT_TIMEOUT` 처리 후 부분 생성 |
 | 생성 | 최대 10분 × 2회 시도 |
 | 폴링 권장 | `GET /v1/calls/{id}?inline=false`, 5초 간격 (일반 통화는 종료 후 수 분 내 terminal) |
 | 인바운드 rate limit | 없음 (429 미사용) |
