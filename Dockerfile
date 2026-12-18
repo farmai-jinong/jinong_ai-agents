@@ -10,7 +10,10 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 # 보안: 베이스 스냅샷 이후의 Debian 보안 업데이트 반영 (trivy HIGH, 2026-12-02 libzstd1)
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+# 이 층은 빌드 캐시에 남는다 — 점검이 수정판 있는 OS 패키지를 지적하면 날짜를 올려 새로 만든다.
+ARG DEBIAN_SECURITY_REFRESH=2026-12-18
+RUN echo "Debian security refresh ${DEBIAN_SECURITY_REFRESH}" \
+    && apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # deps first for layer caching (ffmpeg 불필요 — 게이트웨이가 오디오를 정규화한다)
 COPY requirements.txt .
